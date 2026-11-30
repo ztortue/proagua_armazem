@@ -54,6 +54,7 @@ function MovimentosContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [filterRef, setFilterRef] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
   const [filterType, setFilterType] = useState('');
   const [filterEntrepot, setFilterEntrepot] = useState('');
   const [filterStartDate, setFilterStartDate] = useState('');
@@ -139,9 +140,9 @@ function MovimentosContent() {
 
   const filteredMovimentos = useMemo(() => {
     return movimentos.filter((m) => {
-      if (refParam) {
+      if (filterRef) {
         const ref = String(m.reference || '').trim().toUpperCase();
-        if (ref !== refParam) return false;
+        if (!ref.includes(filterRef)) return false;
       }
       if (filterType && m.type_mvt !== filterType) return false;
       if (filterEntrepot) {
@@ -162,7 +163,7 @@ function MovimentosContent() {
       }
       return true;
     });
-  }, [movimentos, refParam, filterType, filterEntrepot, filterStartDate, filterEndDate]);
+  }, [movimentos, filterRef, filterType, filterEntrepot, filterStartDate, filterEndDate]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(filteredMovimentos.length / pageSize)),
@@ -176,7 +177,7 @@ function MovimentosContent() {
 
   useEffect(() => {
     setPage(1);
-  }, [filterType, filterEntrepot, filterStartDate, filterEndDate]);
+  }, [filterRef, filterType, filterEntrepot, filterStartDate, filterEndDate]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -294,53 +295,77 @@ function MovimentosContent() {
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 md:grid-cols-5 gap-3">
-        <select
-          className="select select-bordered w-full"
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-        >
-          <option value="">Todos tipos</option>
-          <option value="ENTREE">ENTRADA</option>
-          <option value="SORTIE">SAIDA</option>
-          <option value="TRANSFERT">TRANSFERENCIA</option>
-          <option value="RETOUR">DEVOLUCAO</option>
-        </select>
-        <select
-          className="select select-bordered w-full"
-          value={filterEntrepot}
-          onChange={(e) => setFilterEntrepot(e.target.value)}
-        >
-          <option value="">Todos depósitos</option>
-          {availableEntrepots.map((ent) => (
-            <option key={ent.id} value={String(ent.id)}>
-              {ent.nom}
-            </option>
-          ))}
-        </select>
-        <input
-          type="date"
-          className="input input-bordered w-full"
-          value={filterStartDate}
-          onChange={(e) => setFilterStartDate(e.target.value)}
-        />
-        <input
-          type="date"
-          className="input input-bordered w-full"
-          value={filterEndDate}
-          onChange={(e) => setFilterEndDate(e.target.value)}
-        />
-        <button
-          className="btn btn-outline"
-          onClick={() => {
-            setFilterType('');
-            setFilterEntrepot('');
-            setFilterStartDate('');
-            setFilterEndDate('');
-          }}
-        >
-          Limpar filtros
-        </button>
+      <div className="mb-6 space-y-3">
+        {/* Linha 1: pesquisa por referência + tipo + depósito */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/40 pointer-events-none">🔍</span>
+            <input
+              type="text"
+              className="input input-bordered w-full pl-10"
+              placeholder="Pesquisar por nº de formulário…"
+              value={filterRef}
+              onChange={(e) => setFilterRef(e.target.value.toUpperCase())}
+            />
+          </div>
+          <select
+            className="select select-bordered w-full"
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+          >
+            <option value="">Todos os tipos</option>
+            <option value="ENTREE">ENTRADA</option>
+            <option value="SORTIE">SAÍDA</option>
+            <option value="TRANSFERT">TRANSFERÊNCIA</option>
+            <option value="RETOUR">DEVOLUÇÃO</option>
+          </select>
+          <select
+            className="select select-bordered w-full"
+            value={filterEntrepot}
+            onChange={(e) => setFilterEntrepot(e.target.value)}
+          >
+            <option value="">Todos os depósitos</option>
+            {availableEntrepots.map((ent) => (
+              <option key={ent.id} value={String(ent.id)}>
+                {ent.nom}
+              </option>
+            ))}
+          </select>
+        </div>
+        {/* Linha 2: datas + limpar */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-content/40 pointer-events-none">De</span>
+            <input
+              type="date"
+              className="input input-bordered w-full pl-10"
+              value={filterStartDate}
+              onChange={(e) => setFilterStartDate(e.target.value)}
+            />
+          </div>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-content/40 pointer-events-none">Até</span>
+            <input
+              type="date"
+              className="input input-bordered w-full pl-12"
+              value={filterEndDate}
+              onChange={(e) => setFilterEndDate(e.target.value)}
+            />
+          </div>
+          <div />
+          <button
+            className="btn btn-outline"
+            onClick={() => {
+              setFilterRef('');
+              setFilterType('');
+              setFilterEntrepot('');
+              setFilterStartDate('');
+              setFilterEndDate('');
+            }}
+          >
+            Limpar filtros
+          </button>
+        </div>
       </div>
 
       <div className="mb-3 flex itemscenter justify-between text-sm text-gray-600">

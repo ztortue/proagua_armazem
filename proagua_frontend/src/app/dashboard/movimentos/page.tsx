@@ -2,7 +2,7 @@
 'use client';
 
 import { Suspense, useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { api } from '../lib/api';
 
 type PaginatedResponse<T> = {
@@ -12,7 +12,7 @@ type PaginatedResponse<T> = {
 
 function MovimentosContent() {
   const searchParams = useSearchParams();
-  const refParam = (searchParams.get('ref') || '').trim().toUpperCase();
+  const router = useRouter();
   const [me, setMe] = useState<{ role?: string; pilier_affectation?: string } | null>(null);
   const fetchAllPages = async (url: string) => {
   const collected: any[] = [];
@@ -246,43 +246,14 @@ function MovimentosContent() {
     }
   };
 
-  const printMovimento = (m: any) => {
-    const material = m.materiel?.code
-      ? `${m.materiel.code} - ${m.materiel.description}`
-      : (m.materiel || 'N/A');
-    const deposito = m.entrepot?.nom || m.entrepot || '—';
-    const operador = m.demandeur?.username || m.demandeur || '—';
-    const win = window.open('', '_blank');
-    if (!win) return;
-    win.document.write(`<!doctype html><html><head><title>Formulário ${m.reference || m.id}</title>
-      <style>
-        body { font-family: Arial, sans-serif; padding: 32px; max-width: 700px; margin: auto; }
-        h2 { font-size: 20px; margin-bottom: 4px; }
-        .sub { color: #666; font-size: 13px; margin-bottom: 24px; }
-        table { width: 100%; border-collapse: collapse; }
-        td { padding: 8px 12px; border: 1px solid #ddd; font-size: 14px; }
-        td:first-child { font-weight: bold; width: 180px; background: #f5f5f5; }
-        .badge { display:inline-block; padding:2px 10px; border-radius:4px; font-size:12px; font-weight:bold; color:#fff; }
-        .ENTREE { background:#22c55e; } .SORTIE { background:#ef4444; } .TRANSFERT,.RETOUR { background:#f59e0b; }
-        @media print { button { display: none; } }
-      </style></head><body>
-      <h2>Formulário de Movimento</h2>
-      <p class="sub">Referência: <strong>${m.reference || '—'}</strong></p>
-      <table>
-        <tr><td>Data</td><td>${new Date(m.date_mvt).toLocaleString('pt-BR')}</td></tr>
-        <tr><td>Tipo</td><td><span class="badge ${m.type_mvt}">${m.type_mvt}</span></td></tr>
-        <tr><td>Material</td><td>${material}</td></tr>
-        <tr><td>Quantidade</td><td>${m.quantite}</td></tr>
-        <tr><td>Depósito</td><td>${deposito}</td></tr>
-        <tr><td>Operador</td><td>${operador}</td></tr>
-        <tr><td>Motivo</td><td>${m.raison || '—'}</td></tr>
-        ${m.site_intervention ? `<tr><td>Site</td><td>${m.site_intervention}</td></tr>` : ''}
-      </table>
-      <br/><button onclick="window.print()">🖨️ Imprimir</button>
-    </body></html>`);
-    win.document.close();
-    win.focus();
-    win.print();
+  const goToFormulaire = (m: any) => {
+    // Movements created from DemandeLot approval have raison = "Apwouve demann #ID"
+    const match = String(m.raison || '').match(/demann\s+#(\d+)/i);
+    if (match) {
+      router.push(`/dashboard/pedidos/${match[1]}/formulario`);
+    } else {
+      router.push('/dashboard/formulaires');
+    }
   };
 
   const handleExport = async () => {
@@ -523,8 +494,8 @@ function MovimentosContent() {
 
       {/* MODAL DETALHE REFERÊNCIA */}
       {detailMov && (
-        <div className="modal modal-open">
-          <div className="modal-box max-w-lg">
+        <div className="modal modal-open" onClick={() => setDetailMov(null)}>
+          <div className="modal-box max-w-lg" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-lg">
                 Formulário <span className="text-primary font-mono">{detailMov.reference || `#${detailMov.id}`}</span>
@@ -557,10 +528,11 @@ function MovimentosContent() {
             </table>
             <div className="modal-action">
               <button className="btn btn-ghost" onClick={() => setDetailMov(null)}>Fechar</button>
-              <button className="btn btn-primary" onClick={() => printMovimento(detailMov)}>🖨️ Imprimir</button>
+              <button className="btn btn-primary" onClick={() => { setDetailMov(null); goToFormulaire(detailMov); }}>
+                📋 Ver Formulário
+              </button>
             </div>
           </div>
-          <div className="modal-backdrop" onClick={() => setDetailMov(null)} />
         </div>
       )}
 
@@ -575,8 +547,8 @@ function MovimentosContent() {
           ? `${materielModal.code} - ${materielModal.description}`
           : String(materielModal);
         return (
-          <div className="modal modal-open">
-            <div className="modal-box max-w-3xl">
+          <div className="modal modal-open" onClick={() => setMaterielModal(null)}>
+            <div className="modal-box max-w-3xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="font-bold text-lg">Histórico do Material</h3>
@@ -626,7 +598,6 @@ function MovimentosContent() {
                 <button className="btn btn-ghost" onClick={() => setMaterielModal(null)}>Fechar</button>
               </div>
             </div>
-            <div className="modal-backdrop" onClick={() => setMaterielModal(null)} />
           </div>
         );
       })()}

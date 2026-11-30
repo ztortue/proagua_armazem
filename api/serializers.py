@@ -319,6 +319,7 @@ class MouvementSerializer(serializers.ModelSerializer):
     entrepot = serializers.StringRelatedField()
     entrepot_id_value = serializers.IntegerField(source='entrepot.id', read_only=True)
     projet = serializers.StringRelatedField()
+    valeur_totale = serializers.SerializerMethodField(read_only=True)
 
     materiel_id = serializers.PrimaryKeyRelatedField(
         queryset=Materiel.objects.all(),
@@ -355,7 +356,6 @@ class MouvementSerializer(serializers.ModelSerializer):
         allow_null=True
     )
 
-
     class Meta:
         model = Mouvement
         fields = [
@@ -366,11 +366,22 @@ class MouvementSerializer(serializers.ModelSerializer):
             "entrepot", "entrepot_id_value", "entrepot_id", "entrepot_destino_id",
             "demandeur",
             "site_intervention", "pilier_intervention",
+            "prix_unitaire", "valeur_totale",
         ]
-        read_only_fields = ['id', 'date_mvt', 'demandeur']
+        read_only_fields = ['id', 'date_mvt', 'demandeur', 'valeur_totale']
+
+    def get_valeur_totale(self, obj):
+        if obj.prix_unitaire is not None:
+            return float(obj.prix_unitaire * obj.quantite)
+        return None
+
+    def validate(self, attrs):
+        type_mvt = attrs.get('type_mvt') or (self.instance.type_mvt if self.instance else None)
+        if type_mvt != 'ENTREE':
+            attrs['prix_unitaire'] = None
+        return attrs
 
     def create(self, validated_data):
-        # Champ utilité sèlman pou transfè nan view; pa egziste nan modèl Mouvement.
         validated_data.pop('entrepot_destino_id', None)
         return super().create(validated_data)
 

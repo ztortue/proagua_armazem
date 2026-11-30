@@ -492,6 +492,11 @@ class Materiel(models.Model):
     def save(self, *args, **kwargs):
         if not self.code:
             self.code = self._generate_code()
+        # Normalize: strip accents + uppercase on code; uppercase on description
+        if self.code:
+            self.code = self._normalize_text(self.code)
+        if self.description:
+            self.description = self.description.upper()
         super().save(*args, **kwargs)
 
     @property
@@ -647,6 +652,20 @@ class Mouvement(models.Model):
         blank=True,
         default='',
     )
+    prix_unitaire = models.DecimalField(
+        "Preço Unitário de Entrada",
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+
+    @property
+    def valeur_totale(self):
+        if self.prix_unitaire is not None:
+            return self.prix_unitaire * self.quantite
+        return None
 
     def save(self, *args, **kwargs):
         if not self.reference:

@@ -54,6 +54,8 @@ function MovimentosContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [detailMov, setDetailMov] = useState<any | null>(null);
+  const [materielModal, setMaterielModal] = useState<any | null>(null);
   const [filterRef, setFilterRef] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
   const [filterType, setFilterType] = useState('');
   const [filterEntrepot, setFilterEntrepot] = useState('');
@@ -244,6 +246,45 @@ function MovimentosContent() {
     }
   };
 
+  const printMovimento = (m: any) => {
+    const material = m.materiel?.code
+      ? `${m.materiel.code} - ${m.materiel.description}`
+      : (m.materiel || 'N/A');
+    const deposito = m.entrepot?.nom || m.entrepot || '—';
+    const operador = m.demandeur?.username || m.demandeur || '—';
+    const win = window.open('', '_blank');
+    if (!win) return;
+    win.document.write(`<!doctype html><html><head><title>Formulário ${m.reference || m.id}</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 32px; max-width: 700px; margin: auto; }
+        h2 { font-size: 20px; margin-bottom: 4px; }
+        .sub { color: #666; font-size: 13px; margin-bottom: 24px; }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 8px 12px; border: 1px solid #ddd; font-size: 14px; }
+        td:first-child { font-weight: bold; width: 180px; background: #f5f5f5; }
+        .badge { display:inline-block; padding:2px 10px; border-radius:4px; font-size:12px; font-weight:bold; color:#fff; }
+        .ENTREE { background:#22c55e; } .SORTIE { background:#ef4444; } .TRANSFERT,.RETOUR { background:#f59e0b; }
+        @media print { button { display: none; } }
+      </style></head><body>
+      <h2>Formulário de Movimento</h2>
+      <p class="sub">Referência: <strong>${m.reference || '—'}</strong></p>
+      <table>
+        <tr><td>Data</td><td>${new Date(m.date_mvt).toLocaleString('pt-BR')}</td></tr>
+        <tr><td>Tipo</td><td><span class="badge ${m.type_mvt}">${m.type_mvt}</span></td></tr>
+        <tr><td>Material</td><td>${material}</td></tr>
+        <tr><td>Quantidade</td><td>${m.quantite}</td></tr>
+        <tr><td>Depósito</td><td>${deposito}</td></tr>
+        <tr><td>Operador</td><td>${operador}</td></tr>
+        <tr><td>Motivo</td><td>${m.raison || '—'}</td></tr>
+        ${m.site_intervention ? `<tr><td>Site</td><td>${m.site_intervention}</td></tr>` : ''}
+      </table>
+      <br/><button onclick="window.print()">🖨️ Imprimir</button>
+    </body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
+  };
+
   const handleExport = async () => {
     setExporting(true);
     try {
@@ -397,6 +438,8 @@ function MovimentosContent() {
               <th>Tipo</th>
               <th>Material</th>
               <th>Quantidade</th>
+              <th>Preço Unit.</th>
+              <th>Valor Total</th>
               <th>Depósito</th>
               <th>Motivo</th>
             </tr>
@@ -404,24 +447,42 @@ function MovimentosContent() {
           <tbody>
             {paginatedMovimentos.map(m => (
               <tr key={m.id}>
-                <td>{m.reference || ""}</td>
+                <td>
+                  {m.reference ? (
+                    <button
+                      className="font-mono text-primary font-semibold hover:underline text-left"
+                      onClick={() => setDetailMov(m)}
+                    >
+                      {m.reference}
+                    </button>
+                  ) : '—'}
+                </td>
                 <td>{new Date(m.date_mvt).toLocaleString('pt-BR')}</td>
                 <td>
                   <span className={`badge ${m.type_mvt === 'ENTREE' ? 'badge-success' : m.type_mvt === 'SORTIE' ? 'badge-error' : 'badge-warning'}`}>
                     {m.type_mvt}
                   </span>
                 </td>
-
-                {/* ⚠️ sa depann de serializer ou.
-                    Si backend retounen materiel kòm string, mete: {m.materiel}
-                    Si backend retounen object {code,description}, sa ok.
-                 */}
                 <td>
-                  {m.materiel?.code ? `${m.materiel.code} - ${m.materiel.description}` : (m.materiel || 'N/A')}
+                  <button
+                    className="text-left hover:text-primary hover:underline"
+                    onClick={() => setMaterielModal(m.materiel || null)}
+                  >
+                    {m.materiel?.code ? `${m.materiel.code} - ${m.materiel.description}` : (m.materiel || 'N/A')}
+                  </button>
                 </td>
-
                 <td>{m.quantite}</td>
-                <td>{m.entrepot || '-'}</td>
+                <td className="text-right tabular-nums">
+                  {m.type_mvt === 'ENTREE' && m.prix_unitaire != null
+                    ? Number(m.prix_unitaire).toLocaleString('pt-BR', { minimumFractionDigits: 2 })
+                    : '—'}
+                </td>
+                <td className="text-right tabular-nums">
+                  {m.type_mvt === 'ENTREE' && m.valeur_totale != null
+                    ? Number(m.valeur_totale).toLocaleString('pt-BR', { minimumFractionDigits: 2 })
+                    : '—'}
+                </td>
+                <td>{m.entrepot?.nom || m.entrepot || '-'}</td>
                 <td>{m.raison}</td>
               </tr>
             ))}
@@ -459,6 +520,116 @@ function MovimentosContent() {
           </div>
         </div>
       )}
+
+      {/* MODAL DETALHE REFERÊNCIA */}
+      {detailMov && (
+        <div className="modal modal-open">
+          <div className="modal-box max-w-lg">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-lg">
+                Formulário <span className="text-primary font-mono">{detailMov.reference || `#${detailMov.id}`}</span>
+              </h3>
+              <button className="btn btn-sm btn-ghost" onClick={() => setDetailMov(null)}>✕</button>
+            </div>
+            <table className="table table-sm w-full">
+              <tbody>
+                <tr><td className="font-semibold w-32 text-base-content/60">Data</td><td>{new Date(detailMov.date_mvt).toLocaleString('pt-BR')}</td></tr>
+                <tr><td className="font-semibold text-base-content/60">Tipo</td>
+                  <td><span className={`badge badge-sm ${detailMov.type_mvt === 'ENTREE' ? 'badge-success' : detailMov.type_mvt === 'SORTIE' ? 'badge-error' : 'badge-warning'}`}>{detailMov.type_mvt}</span></td>
+                </tr>
+                <tr><td className="font-semibold text-base-content/60">Material</td>
+                  <td>{detailMov.materiel?.code ? `${detailMov.materiel.code} - ${detailMov.materiel.description}` : (detailMov.materiel || '—')}</td>
+                </tr>
+                <tr><td className="font-semibold text-base-content/60">Quantidade</td><td className="font-bold">{detailMov.quantite}</td></tr>
+                {detailMov.type_mvt === 'ENTREE' && detailMov.prix_unitaire != null && (
+                  <tr><td className="font-semibold text-base-content/60">Preço Unit.</td><td>{Number(detailMov.prix_unitaire).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td></tr>
+                )}
+                {detailMov.type_mvt === 'ENTREE' && detailMov.valeur_totale != null && (
+                  <tr><td className="font-semibold text-base-content/60">Valor Total</td><td className="font-bold">{Number(detailMov.valeur_totale).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td></tr>
+                )}
+                <tr><td className="font-semibold text-base-content/60">Depósito</td><td>{detailMov.entrepot?.nom || detailMov.entrepot || '—'}</td></tr>
+                <tr><td className="font-semibold text-base-content/60">Operador</td><td>{detailMov.demandeur?.username || detailMov.demandeur || '—'}</td></tr>
+                <tr><td className="font-semibold text-base-content/60">Motivo</td><td>{detailMov.raison || '—'}</td></tr>
+                {detailMov.site_intervention && (
+                  <tr><td className="font-semibold text-base-content/60">Site</td><td>{detailMov.site_intervention}</td></tr>
+                )}
+              </tbody>
+            </table>
+            <div className="modal-action">
+              <button className="btn btn-ghost" onClick={() => setDetailMov(null)}>Fechar</button>
+              <button className="btn btn-primary" onClick={() => printMovimento(detailMov)}>🖨️ Imprimir</button>
+            </div>
+          </div>
+          <div className="modal-backdrop" onClick={() => setDetailMov(null)} />
+        </div>
+      )}
+
+      {/* MODAL HISTÓRICO MATERIAL */}
+      {materielModal && (() => {
+        const matMovs = movimentos.filter((m) =>
+          m.materiel?.id
+            ? m.materiel.id === materielModal.id
+            : (m.materiel?.code || m.materiel) === (materielModal.code || materielModal)
+        );
+        const label = materielModal.code
+          ? `${materielModal.code} - ${materielModal.description}`
+          : String(materielModal);
+        return (
+          <div className="modal modal-open">
+            <div className="modal-box max-w-3xl">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-bold text-lg">Histórico do Material</h3>
+                  <p className="text-sm text-primary font-mono">{label}</p>
+                </div>
+                <button className="btn btn-sm btn-ghost" onClick={() => setMaterielModal(null)}>✕</button>
+              </div>
+              <p className="text-xs text-base-content/50 mb-3">{matMovs.length} movimento(s) encontrado(s)</p>
+              <div className="overflow-x-auto max-h-96 overflow-y-auto">
+                <table className="table table-sm table-zebra">
+                  <thead className="sticky top-0 bg-base-100">
+                    <tr>
+                      <th>Referência</th>
+                      <th>Data</th>
+                      <th>Tipo</th>
+                      <th className="text-right">Qtd</th>
+                      <th>Depósito</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matMovs.map((m) => (
+                      <tr key={m.id}>
+                        <td>
+                          {m.reference ? (
+                            <button
+                              className="font-mono text-primary font-semibold hover:underline"
+                              onClick={() => { setMaterielModal(null); setDetailMov(m); }}
+                            >
+                              {m.reference}
+                            </button>
+                          ) : '—'}
+                        </td>
+                        <td className="text-xs">{new Date(m.date_mvt).toLocaleString('pt-BR')}</td>
+                        <td>
+                          <span className={`badge badge-xs ${m.type_mvt === 'ENTREE' ? 'badge-success' : m.type_mvt === 'SORTIE' ? 'badge-error' : 'badge-warning'}`}>
+                            {m.type_mvt}
+                          </span>
+                        </td>
+                        <td className="text-right font-bold">{m.quantite}</td>
+                        <td className="text-xs opacity-70">{m.entrepot?.nom || m.entrepot || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="modal-action">
+                <button className="btn btn-ghost" onClick={() => setMaterielModal(null)}>Fechar</button>
+              </div>
+            </div>
+            <div className="modal-backdrop" onClick={() => setMaterielModal(null)} />
+          </div>
+        );
+      })()}
 
       {/* MODAL NOVO MOVIMENTO */}
       {modalOpen && (

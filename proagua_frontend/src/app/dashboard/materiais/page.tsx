@@ -1259,7 +1259,7 @@ function MateriaisContent() {
 
               <div>
                 <label className="label"><span className="label-text font-bold">Descricao *</span></label>
-                <input type="text" placeholder="Tubo PEHD DN110 PN10 - 12m" className="input input-bordered w-full" value={nouveauMateriel.description} onChange={(e) => setNouveauMateriel(prev => ({ ...prev, description: e.target.value }))} />
+                <input type="text" placeholder="Tubo PEHD DN110 PN10 - 12m" className="input input-bordered w-full" value={nouveauMateriel.description} onChange={(e) => setNouveauMateriel(prev => ({ ...prev, description: e.target.value.toUpperCase() }))} />
                 {loadingSimilar && (
                   <div className="mt-1 text-xs opacity-60 flex items-center gap-1">
                     <span className="loading loading-spinner loading-xs" /> Procurando similares...

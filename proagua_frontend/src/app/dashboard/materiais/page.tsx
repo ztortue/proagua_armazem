@@ -146,6 +146,7 @@ function MateriaisContent() {
   const [addItemPoolDemanda, setAddItemPoolDemanda] = useState<any[]>([]);
   const [selectedItems, setSelectedItems] = useState<any[]>([]);
   const [selectedEntrepotDemanda, setSelectedEntrepotDemanda] = useState<Record<number, string>>({});
+  const [prixUnitaireDemande, setPrixUnitaireDemande] = useState<{[key: number]: string}>({});
   const [quantiteDemande, setQuantiteDemande] = useState<{[key: number]: number}>({});
   const [filterDiametre, setFilterDiametre] = useState('');
   const [filterPN, setFilterPN] = useState('');
@@ -521,6 +522,7 @@ function MateriaisContent() {
     const items = selectedItems.map(item => ({
       materiel_id: item.id,
       quantite_demandee: quantiteDemande[item.id] || 1,
+      prix_unitaire: prixUnitaireDemande[item.id] ? Number(prixUnitaireDemande[item.id]) : null,
       ...(selectedTipoFluxoDemanda !== 'COMPRAS' && { entrepot_id: Number(selectedEntrepotDemanda[item.id]) }),
     }));
 
@@ -1492,6 +1494,17 @@ function MateriaisContent() {
                       onChange={(e) => setQuantiteDemande(prev => ({ ...prev, [item.id]: Math.max(1, parseInt(e.target.value) || 1) }))}
                       className="input input-bordered w-28 text-center font-bold"
                     />
+                    {(selectedTipoFluxoDemanda === 'COMPRAS' || selectedTipoFluxoDemanda === 'INSTALACAO') && (
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder={`Prix unit. (${item.prix_unitaire ?? '—'})`}
+                        value={prixUnitaireDemande[item.id] || ''}
+                        onChange={(e) => setPrixUnitaireDemande(prev => ({ ...prev, [item.id]: e.target.value }))}
+                        className="input input-bordered w-36 text-center"
+                      />
+                    )}
                     <select
                       className="select select-bordered w-56"
                       value={selectedEntrepotDemanda[item.id] || ''}

@@ -860,6 +860,7 @@ class DemandeLot(models.Model):
                     raison=f'Apwouve demann #{self.id}',
                     site_intervention=self.site_intervention or '',
                     pilier_intervention=self.pilier_intervention or '',
+                    prix_unitaire=item.prix_unitaire if item.prix_unitaire is not None else item.materiel.prix_unitaire,
                 )
 
     def refuser(self, raison):
@@ -896,6 +897,7 @@ class DemandeItem(models.Model):
     )
     comentario_recebimento = models.TextField("Comentário de Recebimento", blank=True)
     data_necessaria = models.DateField("Data Necessária", null=True, blank=True)
+    prix_unitaire = models.DecimalField("Preço Unitário", max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
     emplacement = models.ForeignKey(Emplacement, on_delete=models.SET_NULL, null=True, blank=True)
 
     class Meta:

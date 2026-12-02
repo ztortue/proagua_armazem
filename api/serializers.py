@@ -421,6 +421,7 @@ class DemandeItemSerializer(serializers.ModelSerializer):
             'estado_recebimento',
             'comentario_recebimento',
             'data_necessaria',
+            'prix_unitaire',
         ]
     
     def get_materiel(self, obj):
@@ -448,7 +449,7 @@ class DemandeItemCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DemandeItem
-        fields = ['materiel_id', 'entrepot_id', 'quantite_demandee', 'data_necessaria']
+        fields = ['materiel_id', 'entrepot_id', 'quantite_demandee', 'data_necessaria', 'prix_unitaire']
 
 
 class DemandeLotCreateSerializer(serializers.ModelSerializer):
